@@ -5,6 +5,7 @@
 # %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 #
 import cartopy.crs as ccrs
+from cartopy.mpl.gridliner import Gridliner
 from matplotlib import pyplot as plt
 import pytest
 
@@ -42,6 +43,25 @@ def test_geoaxes_latlimits(ax_northpolar, ax_southpolar):
     assert ax_southpolar.polar.lat_limits == [-90, -50], "Expected different latitude limits"
     ax_northpolar.polar.lat_limits = [30, 70]
     assert ax_northpolar.polar.lat_limits == [30, 70], "Expected different latitude limits"
+
+
+@pytest.mark.parametrize("projection", [ccrs.NorthPolarStereo, ccrs.SouthPolarStereo])
+@pytest.mark.parametrize(
+    ("options", "labelled_grids"),
+    [({}, 0), ({"labels": True}, 1), ({"gridlines_kwargs": {"draw_labels": True}}, 1)],
+)
+def test_polar_grid_labels(monkeypatch, projection, options, labelled_grids):
+    fig, ax = plt.subplots(subplot_kw={"projection": projection()})
+    try:
+        # Keep the real gridlines but avoid downloading Natural Earth data.
+        monkeypatch.setattr(ax, "add_feature", lambda *args, **kwargs: None)
+        ax.polar.add_features(**options)
+        fig.canvas.draw()
+        grids = ax.findobj(Gridliner)
+        assert len(grids) == 2
+        assert sum(grid.has_labels() for grid in grids) == labelled_grids
+    finally:
+        plt.close(fig)
 
 
 def test_helper():
