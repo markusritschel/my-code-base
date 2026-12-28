@@ -146,8 +146,6 @@ class StereographicAxisAccessor(GeoAxesAccessor):
         }[self._projection]
         self._lat_limits = None
         self._lon_grid_spacing = 30
-        self._draw_labels = True
-        # NOTE: should this rather be an attribute of self.geo_axes._draw_labels ?
 
     @property
     def lat_limits(self):
@@ -186,12 +184,14 @@ class StereographicAxisAccessor(GeoAxesAccessor):
         kwargs.setdefault("segment_length", self._lon_grid_spacing)
         add_circular_ruler(self.geo_axes, **kwargs)
 
-    def add_gridlines(self, **kwargs):
+    def add_gridlines(self, *, draw_labels=False, **kwargs):
         """
         Add gridlines to the plot.
 
         Parameters
         ----------
+        draw_labels : bool, optional
+            Draw labels on the outer gridlines. Defaults to False.
         kwargs : dict
             Additional keyword arguments for customization.
 
@@ -216,8 +216,7 @@ class StereographicAxisAccessor(GeoAxesAccessor):
         The longitude grid spacing is determined by the latitude grid spacing
         and the x_spacing_factor.
         The gridlines are created using the :meth:`~cartopy.mpl.geoaxes.GeoAxes.gridlines` method of the ``geo_axes`` object.
-        The ``draw_labels`` argument is set to True for the first set of gridlines
-        and False for the second set.
+        The gridlines nearest the pole are always unlabelled.
         """
         kwargs.setdefault("zorder", 1)
         kwargs.setdefault("linestyle", "-")
@@ -235,7 +234,7 @@ class StereographicAxisAccessor(GeoAxesAccessor):
                 xlocs=np.arange(-180, 180, x_spacing_factor * self._lon_grid_spacing),
                 ylim=ylim,
                 ylocs=ygrid_locs,
-                draw_labels=self._draw_labels if x_spacing_factor == 1 else False,
+                draw_labels=draw_labels if x_spacing_factor == 1 else False,
                 **kwargs,
             )
 
@@ -248,7 +247,7 @@ class StereographicAxisAccessor(GeoAxesAccessor):
 
         return self._gl
 
-    def add_features(self, gridlines=True, ruler=True, labels=True, resolution="110m", **kwargs):
+    def add_features(self, gridlines=True, ruler=True, labels=False, resolution="110m", **kwargs):
         """Apply various features to the plot.
 
         Parameters
@@ -258,7 +257,8 @@ class StereographicAxisAccessor(GeoAxesAccessor):
         ruler : bool, optional
             Whether to add a ruler. Defaults to True.
         labels : bool, optional
-            Whether to draw labels. Defaults to True.
+            Whether to draw grid labels. Defaults to False.
+            An explicit ``draw_labels`` in ``gridlines_kwargs`` takes precedence.
         kwargs : dict
             Additional keyword arguments for customization.
 
@@ -281,7 +281,7 @@ class StereographicAxisAccessor(GeoAxesAccessor):
         :glue:`/examples/stereographic_maps.ipynb::polar_plot_features`
         """
         coastlines_kwargs = kwargs.pop("coastlines_kwargs", {})
-        gridlines_kwargs = kwargs.pop("gridlines_kwargs", {})
+        gridlines_kwargs = {"draw_labels": labels, **kwargs.pop("gridlines_kwargs", {})}
         land_kwargs = kwargs.pop("land_kwargs", {})
         ocean_kwargs = kwargs.pop("ocean_kwargs", {})
         ruler_kwargs = kwargs.pop("ruler_kwargs", {})
@@ -289,7 +289,6 @@ class StereographicAxisAccessor(GeoAxesAccessor):
         ocean_kwargs.setdefault("resolution", resolution)
         land_kwargs.setdefault("resolution", resolution)
         self._lon_grid_spacing = ruler_kwargs.get("segment_length", 30)
-        self._draw_labels = labels
 
         self.set_extent([-180, 180, *self.lat_limits])
         self.add_ocean(**ocean_kwargs)
@@ -300,8 +299,9 @@ class StereographicAxisAccessor(GeoAxesAccessor):
             self.add_ruler(**ruler_kwargs)
         if gridlines:
             self.add_gridlines(**gridlines_kwargs)
-            self.rotate_lat_labels(target_lon=118)
-            self.rotate_lon_labels()
+            if gridlines_kwargs["draw_labels"]:
+                self.rotate_lat_labels(target_lon=118)
+                self.rotate_lon_labels()
 
         return
 
